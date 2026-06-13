@@ -1,0 +1,7 @@
+# Known malicious IPs for testing
+# Format: one IP per line, lines starting with # are ignored
+
+185.220.101.1
+8.8.8.8
+1.1.1.1
+45.33.32.156

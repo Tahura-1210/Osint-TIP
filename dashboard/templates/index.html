@@ -1,0 +1,119 @@
+{% extends "base.html" %}
+{% block content %}
+
+<div class="page-title">Threat Intelligence Dashboard</div>
+<div class="page-sub">Live view of all stored OSINT indicators</div>
+
+<!-- Stats Row -->
+{% set levels = stats.get('threat_levels', {}) %}
+<div class="stats-grid">
+  <div class="stat-box">
+    <div class="val">{{ stats.get('total_indicators', 0) }}</div>
+    <div class="lbl">Total IOCs</div>
+  </div>
+  <div class="stat-box critical">
+    <div class="val">{{ levels.get('critical', 0) }}</div>
+    <div class="lbl">Critical</div>
+  </div>
+  <div class="stat-box high">
+    <div class="val">{{ levels.get('high', 0) }}</div>
+    <div class="lbl">High</div>
+  </div>
+  <div class="stat-box medium">
+    <div class="val">{{ levels.get('medium', 0) }}</div>
+    <div class="lbl">Medium</div>
+  </div>
+  <div class="stat-box low">
+    <div class="val">{{ levels.get('low', 0) }}</div>
+    <div class="lbl">Low</div>
+  </div>
+  <div class="stat-box">
+    <div class="val">{{ levels.get('expired', 0) }}</div>
+    <div class="lbl">Expired</div>
+  </div>
+</div>
+
+<!-- Top Tactics + Techniques -->
+<div style="display:grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-bottom: 1.5rem;">
+  <div class="card">
+    <h2>Top Tactics</h2>
+    {% for t in stats.get('top_tactics', []) %}
+    <div style="display:flex; justify-content:space-between; align-items:center; padding: 0.4rem 0; border-bottom: 1px solid #1e3a4a;">
+      <a href="/search?tactic={{ t.tactic }}">
+        <span class="badge badge-tactic">{{ t.tactic }}</span>
+      </a>
+      <span style="color:#8b949e; font-size:0.85rem;">{{ t.count }} indicator{{ 's' if t.count != 1 }}</span>
+    </div>
+    {% endfor %}
+  </div>
+  <div class="card">
+    <h2>Top MITRE Techniques</h2>
+    {% for t in stats.get('top_techniques', []) %}
+    <div style="display:flex; justify-content:space-between; align-items:center; padding: 0.4rem 0; border-bottom: 1px solid #1e3a4a;">
+      <span>
+        <a href="/search?technique_id={{ t.id }}">
+          <span class="badge badge-technique">{{ t.id }}</span>
+        </a>
+        <span style="font-size:0.8rem; color:#8b949e; margin-left:6px;">{{ t.name }}</span>
+      </span>
+      <span style="color:#8b949e; font-size:0.85rem;">{{ t.count }}</span>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+
+<!-- Indicators Table -->
+<div class="card">
+  <h2>All Indicators</h2>
+  <table>
+    <thead>
+      <tr>
+        <th>IP Address</th>
+        <th>Score</th>
+        <th>Confidence</th>
+        <th>Primary Tactic</th>
+        <th>Techniques</th>
+        <th>Labels</th>
+        <th>Collected</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for doc in recent.get('results', []) %}
+      {% set score = doc.get('threat_score', 0) %}
+      {% if score >= 75 %}{% set tier = 'critical' %}
+      {% elif score >= 50 %}{% set tier = 'high' %}
+      {% elif score >= 25 %}{% set tier = 'medium' %}
+      {% else %}{% set tier = 'low' %}{% endif %}
+      <tr>
+        <td><a href="/ioc/{{ doc.ip }}">{{ doc.ip }}</a></td>
+        <td>
+          <span class="badge badge-{{ tier }}">{{ score }}</span>
+          <span class="score-bar-wrap">
+            <div class="score-bar" style="width:{{ score }}%; background:{% if score >= 75 %}#ef233c{% elif score >= 50 %}#ff6b35{% elif score >= 25 %}#ffd166{% else %}#06d6a0{% endif %};"></div>
+          </span>
+        </td>
+        <td style="color:#90e0ef;">{{ doc.get('confidence', 0) }}%</td>
+        <td><span class="badge badge-tactic">{{ doc.get('primary_tactic', 'Unknown') }}</span></td>
+        <td>
+          {% for t in doc.get('mitre_techniques', [])[:3] %}
+          <span class="badge badge-technique">{{ t.id }}</span>
+          {% endfor %}
+          {% if doc.get('mitre_techniques', [])|length > 3 %}
+          <span style="color:#8b949e; font-size:0.75rem;">+{{ doc.get('mitre_techniques', [])|length - 3 }}</span>
+          {% endif %}
+        </td>
+        <td>
+          {% for l in doc.get('labels', [])[:3] %}
+          <span class="badge badge-label">{{ l }}</span>
+          {% endfor %}
+          {% if doc.get('labels', [])|length > 3 %}
+          <span style="color:#8b949e; font-size:0.75rem;">+{{ doc.get('labels', [])|length - 3 }}</span>
+          {% endif %}
+        </td>
+        <td style="color:#8b949e; font-size:0.8rem;">{{ doc.get('collected_at', '')[:10] }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

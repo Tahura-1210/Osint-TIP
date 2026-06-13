@@ -1,0 +1,117 @@
+{% extends "base.html" %}
+{% block content %}
+
+{% set score = doc.get('threat_score', 0) %}
+{% if score >= 75 %}{% set tier = 'critical' %}
+{% elif score >= 50 %}{% set tier = 'high' %}
+{% elif score >= 25 %}{% set tier = 'medium' %}
+{% else %}{% set tier = 'low' %}{% endif %}
+
+<div style="display:flex; align-items:center; gap:1rem; margin-bottom:0.3rem;">
+  <div class="page-title">{{ doc.ip }}</div>
+  <span class="badge badge-{{ tier }}" style="font-size:1rem; padding: 0.3rem 0.8rem;">{{ score }}/100</span>
+  <span class="badge badge-tactic">{{ doc.get('primary_tactic', 'Unknown') }}</span>
+</div>
+<div class="page-sub">STIX ID: {{ doc.get('id', '') }}</div>
+
+<div class="detail-grid">
+
+  <!-- Left column -->
+  <div>
+    <div class="card">
+      <h2>Threat Summary</h2>
+      <div class="detail-row"><span class="key">Threat Score</span>   <span class="val"><span class="badge badge-{{ tier }}">{{ score }}/100</span></span></div>
+      <div class="detail-row"><span class="key">Confidence</span>     <span class="val" style="color:#90e0ef;">{{ doc.get('confidence', 0) }}%</span></div>
+      <div class="detail-row"><span class="key">Primary Tactic</span> <span class="val"><span class="badge badge-tactic">{{ doc.get('primary_tactic', 'Unknown') }}</span></span></div>
+      <div class="detail-row"><span class="key">Sources Returned</span><span class="val">{{ doc.get('sources_returned', 0) }} / 5</span></div>
+      <div class="detail-row"><span class="key">Collected At</span>   <span class="val">{{ doc.get('collected_at', '')[:19].replace('T',' ') }} UTC</span></div>
+      <div class="detail-row"><span class="key">Expires At</span>     <span class="val">{{ doc.get('expires_at', '')[:10] }}</span></div>
+      <div class="detail-row"><span class="key">Expired</span>        <span class="val">{{ '✓ Yes' if doc.get('is_expired') else '✗ No' }}</span></div>
+    </div>
+
+    <div class="card">
+      <h2>Score Breakdown</h2>
+      {% for source, pts in doc.get('score_breakdown', {}).items() %}
+      <div style="display:flex; justify-content:space-between; align-items:center; padding:0.5rem 0; border-bottom:1px solid #1e3a4a;">
+        <span style="text-transform:capitalize;">{{ source }}</span>
+        <span>
+          <span style="color:#00b4d8; font-weight:600;">{{ pts }} pts</span>
+          <span class="score-bar-wrap" style="width:100px;">
+            <div class="score-bar" style="width:{{ (pts / 40 * 100)|int }}%; background:#00b4d8;"></div>
+          </span>
+        </span>
+      </div>
+      {% endfor %}
+    </div>
+
+    <div class="card">
+      <h2>Infrastructure (Shodan)</h2>
+      {% set infra = doc.get('infrastructure', {}) %}
+      {% if infra %}
+      <div class="detail-row"><span class="key">Country</span>  <span class="val">{{ infra.get('country', 'unknown') }}</span></div>
+      <div class="detail-row"><span class="key">Org</span>      <span class="val">{{ infra.get('org', 'unknown') }}</span></div>
+      <div class="detail-row"><span class="key">OS</span>       <span class="val">{{ infra.get('os', 'unknown') }}</span></div>
+      <div class="detail-row">
+        <span class="key">Open Ports</span>
+        <span class="val">{{ infra.get('ports', [])|join(', ') or 'none' }}</span>
+      </div>
+      <div class="detail-row">
+        <span class="key">Hostnames</span>
+        <span class="val">{{ infra.get('hostnames', [])|join(', ') or 'none' }}</span>
+      </div>
+      {% else %}
+      <p style="color:#8b949e; font-size:0.875rem;">No Shodan data available.</p>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Right column -->
+  <div>
+    <div class="card">
+      <h2>MITRE ATT&CK Techniques</h2>
+      {% set techniques = doc.get('mitre_techniques', []) %}
+      {% if techniques %}
+      {% for t in techniques %}
+      <div style="padding:0.6rem 0; border-bottom:1px solid #1e3a4a;">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <span>
+            <span class="badge badge-technique">{{ t.id }}</span>
+            <span style="margin-left:8px; font-size:0.875rem;">{{ t.name }}</span>
+          </span>
+          <span class="badge badge-tactic">{{ t.tactic }}</span>
+        </div>
+        <div style="margin-top:4px;">
+          <a href="{{ t.url }}" target="_blank" style="font-size:0.75rem; color:#8b949e;">
+            attack.mitre.org ↗
+          </a>
+        </div>
+      </div>
+      {% endfor %}
+      {% else %}
+      <p style="color:#8b949e; font-size:0.875rem;">No MITRE techniques mapped.</p>
+      {% endif %}
+    </div>
+
+    <div class="card">
+      <h2>Labels</h2>
+      <div style="display:flex; flex-wrap:wrap; gap:6px; padding-top:0.5rem;">
+        {% for l in doc.get('labels', []) %}
+        <a href="/search?label={{ l }}">
+          <span class="badge badge-label" style="cursor:pointer;">{{ l }}</span>
+        </a>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>STIX 2.1 Fields</h2>
+      <div class="detail-row"><span class="key">Type</span>         <span class="val">{{ doc.get('type', '') }}</span></div>
+      <div class="detail-row"><span class="key">Spec Version</span> <span class="val">{{ doc.get('spec_version', '') }}</span></div>
+      <div class="detail-row"><span class="key">Pattern</span>      <span class="val" style="font-family:monospace; font-size:0.8rem;">{{ doc.get('pattern', '') }}</span></div>
+      <div class="detail-row"><span class="key">Valid From</span>   <span class="val">{{ doc.get('valid_from', '')[:19].replace('T',' ') }}</span></div>
+      <div class="detail-row"><span class="key">STIX ID</span>      <span class="val" style="font-family:monospace; font-size:0.75rem;">{{ doc.get('id', '') }}</span></div>
+    </div>
+  </div>
+
+</div>
+{% endblock %}

@@ -1,0 +1,81 @@
+# ─────────────────────────────────────────────────────────────
+#  OSINT-TIP — Docker Compose
+#
+#  Starts three services in one command:
+#    • mongo     — MongoDB database        (port 27017)
+#    • api       — FastAPI backend         (port 8000)
+#    • dashboard — Flask dark-mode UI      (port 5000)
+#
+#  Usage:
+#    1. cp .env.example .env    (fill in your API keys)
+#    2. docker compose up       (first run builds the image)
+#    3. Open http://localhost:5000
+#
+#  Stop everything:
+#    docker compose down
+#
+#  Stop and wipe stored data:
+#    docker compose down -v
+# ─────────────────────────────────────────────────────────────
+
+version: "3.9"
+
+services:
+
+  # ── MongoDB ────────────────────────────────────────────────
+  mongo:
+    image: mongo:7.0
+    container_name: osint-tip-mongo
+    restart: unless-stopped
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo_data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  # ── FastAPI Backend ────────────────────────────────────────
+  api:
+    build: .
+    container_name: osint-tip-api
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env
+    environment:
+      # Override MONGO_URI so the app connects to the mongo container
+      - MONGO_URI=mongodb://mongo:27017
+    depends_on:
+      mongo:
+        condition: service_healthy
+    command: uvicorn api.main:app --host 0.0.0.0 --port 8000 --reload
+    volumes:
+      # Live-reload: code changes reflect instantly without rebuilding
+      - .:/app
+
+  # ── Flask Dashboard ────────────────────────────────────────
+  dashboard:
+    build: .
+    container_name: osint-tip-dashboard
+    restart: unless-stopped
+    ports:
+      - "5000:5000"
+    env_file:
+      - .env
+    environment:
+      - MONGO_URI=mongodb://mongo:27017
+    depends_on:
+      - api
+    command: python dashboard/app.py
+    volumes:
+      - .:/app
+
+# ── Named Volumes ──────────────────────────────────────────────
+volumes:
+  mongo_data:
+    driver: local

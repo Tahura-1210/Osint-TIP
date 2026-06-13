@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+{% block content %}
+
+<div class="page-title">Search Indicators</div>
+<div class="page-sub">Filter stored IOCs by score, tactic, label, technique or country</div>
+
+<div class="card">
+  <h2>Filters</h2>
+  <form method="GET" action="/search">
+    <div class="search-form">
+      <div class="form-group">
+        <label>Min Score</label>
+        <input type="number" name="min_score" value="{{ min_score }}" placeholder="0" min="0" max="100">
+      </div>
+      <div class="form-group">
+        <label>Max Score</label>
+        <input type="number" name="max_score" value="{{ max_score }}" placeholder="100" min="0" max="100">
+      </div>
+      <div class="form-group">
+        <label>Tactic</label>
+        <input type="text" name="tactic" value="{{ tactic }}" placeholder="e.g. Reconnaissance">
+      </div>
+      <div class="form-group">
+        <label>Label</label>
+        <input type="text" name="label" value="{{ label }}" placeholder="e.g. tor-exit-node">
+      </div>
+      <div class="form-group">
+        <label>MITRE Technique</label>
+        <input type="text" name="technique_id" value="{{ technique_id }}" placeholder="e.g. T1110">
+      </div>
+      <div class="form-group">
+        <label>Country</label>
+        <input type="text" name="country" value="{{ country }}" placeholder="e.g. Germany">
+      </div>
+      <div class="form-group">
+        <button type="submit" class="btn">Search</button>
+      </div>
+      <div class="form-group">
+        <a href="/search"><button type="button" class="btn btn-secondary">Clear</button></a>
+      </div>
+    </div>
+  </form>
+</div>
+
+{% if results %}
+<div class="card">
+  <h2>Results — {{ results.get('total', 0) }} indicators found</h2>
+  <table>
+    <thead>
+      <tr>
+        <th>IP Address</th>
+        <th>Score</th>
+        <th>Confidence</th>
+        <th>Primary Tactic</th>
+        <th>Techniques</th>
+        <th>Labels</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for doc in results.get('results', []) %}
+      {% set score = doc.get('threat_score', 0) %}
+      {% if score >= 75 %}{% set tier = 'critical' %}
+      {% elif score >= 50 %}{% set tier = 'high' %}
+      {% elif score >= 25 %}{% set tier = 'medium' %}
+      {% else %}{% set tier = 'low' %}{% endif %}
+      <tr>
+        <td><a href="/ioc/{{ doc.ip }}">{{ doc.ip }}</a></td>
+        <td>
+          <span class="badge badge-{{ tier }}">{{ score }}</span>
+          <span class="score-bar-wrap">
+            <div class="score-bar" style="width:{{ score }}%; background:{% if score >= 75 %}#ef233c{% elif score >= 50 %}#ff6b35{% elif score >= 25 %}#ffd166{% else %}#06d6a0{% endif %};"></div>
+          </span>
+        </td>
+        <td style="color:#90e0ef;">{{ doc.get('confidence', 0) }}%</td>
+        <td><span class="badge badge-tactic">{{ doc.get('primary_tactic', 'Unknown') }}</span></td>
+        <td>
+          {% for t in doc.get('mitre_techniques', [])[:4] %}
+          <span class="badge badge-technique">{{ t.id }}</span>
+          {% endfor %}
+          {% if doc.get('mitre_techniques', [])|length > 4 %}
+          <span style="color:#8b949e; font-size:0.75rem;">+{{ doc.get('mitre_techniques', [])|length - 4 }}</span>
+          {% endif %}
+        </td>
+        <td>
+          {% for l in doc.get('labels', [])[:4] %}
+          <span class="badge badge-label">{{ l }}</span>
+          {% endfor %}
+          {% if doc.get('labels', [])|length > 4 %}
+          <span style="color:#8b949e; font-size:0.75rem;">+{{ doc.get('labels', [])|length - 4 }}</span>
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% elif request.args %}
+<div class="card">
+  <p style="color:#8b949e;">No indicators found matching your filters.</p>
+</div>
+{% endif %}
+{% endblock %}
